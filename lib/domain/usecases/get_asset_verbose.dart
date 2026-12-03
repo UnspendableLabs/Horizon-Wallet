@@ -34,9 +34,14 @@ class GetAssetVerboseUseCase
 
   @override
   TaskEither<String, Asset> call(GetAssetVerboseParams params) {
+    final normalizedAssetName = params.assetName.trim();
+    if (normalizedAssetName.isEmpty) {
+      return TaskEither.left("Asset not found");
+    }
+
     final task = handleNetworkCall(() async {
       return await _assetRepository.getAssetVerbose(
-        assetName: params.assetName,
+        assetName: normalizedAssetName,
         httpConfig: params.httpConfig,
       );
     });

@@ -19,9 +19,14 @@ class AssetRepositoryImpl implements AssetRepository {
   @override
   Future<a.Asset> getAssetVerbose(
       {required String assetName, required HttpConfig httpConfig}) async {
+    final normalizedAssetName = assetName.trim();
+    if (normalizedAssetName.isEmpty) {
+      throw Exception('Asset not found');
+    }
+
     final response = await _counterpartyClientFactory
         .getClient(httpConfig)
-        .getAssetVerbose(assetName, Options()..disableRetry = true);
+        .getAssetVerbose(normalizedAssetName, Options()..disableRetry = true);
 
     if (response.result == null) {
       throw Exception('Asset not found');
