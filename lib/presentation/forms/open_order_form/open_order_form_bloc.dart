@@ -512,15 +512,22 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
       (error, stacktrace) => 'Error fetching fee estimates',
     );
 
-    final getGiveAssetTaskEither = TaskEither.tryCatch(
-      () => assetRepository.getAssetVerbose(params.initialGiveAsset),
-      (error, stacktrace) => 'Error fetching give asset',
-    );
+    final initialGiveAssetName = params.initialGiveAsset.trim();
+    final initialGetAssetName = params.initialGetAsset.trim();
 
-    final getGetAssetTaskEither = TaskEither.tryCatch(
-      () => assetRepository.getAssetVerbose(params.initialGetAsset),
-      (error, stacktrace) => 'Error fetching get asset',
-    );
+    final getGiveAssetTaskEither = initialGiveAssetName.isEmpty
+        ? TaskEither<String, Asset>.left('Error fetching give asset')
+        : TaskEither.tryCatch(
+            () => assetRepository.getAssetVerbose(initialGiveAssetName),
+            (error, stacktrace) => 'Error fetching give asset',
+          );
+
+    final getGetAssetTaskEither = initialGetAssetName.isEmpty
+        ? TaskEither<String, Asset>.left('Error fetching get asset')
+        : TaskEither.tryCatch(
+            () => assetRepository.getAssetVerbose(initialGetAssetName),
+            (error, stacktrace) => 'Error fetching get asset',
+          );
 
     final results = await Future.wait([
       getBalancesTaskEither.run(),
@@ -549,8 +556,12 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
         _ => null
       };
 
+      if (initialGiveAssetName.isEmpty) {
+        throw Exception('Asset not found');
+      }
+
       final initialGiveAsset =
-          await assetRepository.getAssetVerbose(params.initialGiveAsset);
+          await assetRepository.getAssetVerbose(initialGiveAssetName);
       nextGiveAsset = GiveAssetInput.dirty(params.initialGiveAsset);
       nextGiveAssetValidationStatus = Success(initialGiveAsset);
       String nextGiveQuantityNormalized = (initialGiveAsset.divisible ?? false
@@ -574,8 +585,12 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
     }
 
     try {
+      if (initialGetAssetName.isEmpty) {
+        throw Exception('Asset not found');
+      }
+
       final initialGetAsset =
-          await assetRepository.getAssetVerbose(params.initialGetAsset);
+          await assetRepository.getAssetVerbose(initialGetAssetName);
       nextGetAsset = GetAssetInput.dirty(params.initialGetAsset);
       nextGetAssetValidationStatus = Success(initialGetAsset);
       String nextGetQuantityNormalized = (initialGetAsset.divisible ?? false
@@ -635,12 +650,20 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
 
   void _onGetAssetBlurred(
       GetAssetBlurred event, Emitter<FormStateModel> emit) async {
+    final assetName = state.getAsset.value.trim();
+    if (assetName.isEmpty) {
+      emit(state.copyWith(
+        getAssetValidationStatus: NotAsked(),
+      ));
+      return;
+    }
+
     emit(state.copyWith(
       getAssetValidationStatus: Loading(),
     ));
 
     try {
-      final asset = await assetRepository.getAssetVerbose(state.getAsset.value);
+      final asset = await assetRepository.getAssetVerbose(assetName);
 
       final getQuantityInput = GetQuantityInput.dirty(
         state.getQuantity.value,
@@ -660,15 +683,22 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
 
   void _onGiveAssetBlurred(
       GiveAssetBlurred event, Emitter<FormStateModel> emit) async {
+    final assetName = state.giveAsset.value.trim();
+    if (assetName.isEmpty) {
+      emit(state.copyWith(
+        giveAssetValidationStatus: NotAsked(),
+      ));
+      return;
+    }
+
     emit(state.copyWith(
       giveAssetValidationStatus: Loading(),
     ));
 
     try {
-      final asset =
-          await assetRepository.getAssetVerbose(state.giveAsset.value);
+      final asset = await assetRepository.getAssetVerbose(assetName);
 
-      final balance = _getBalanceForAsset(state.giveAsset.value);
+      final balance = _getBalanceForAsset(assetName);
 
       final giveQuantityInput = GiveQuantityInput.dirty(
           state.giveQuantity.value,
@@ -784,12 +814,16 @@ class OpenOrderFormBloc extends Bloc<FormEvent, FormStateModel> {
     late bool isDivisible;
     late int balance;
 
-    try {
-      final asset =
-          await assetRepository.getAssetVerbose(state.giveAsset.value);
-      isDivisible = asset.divisible ?? true;
-    } catch (e) {
+    final assetName = state.giveAsset.value.trim();
+    if (assetName.isEmpty) {
       isDivisible = true;
+    } else {
+      try {
+        final asset = await assetRepository.getAssetVerbose(assetName);
+        isDivisible = asset.divisible ?? true;
+      } catch (e) {
+        isDivisible = true;
+      }
     }
 
     try {

@@ -1174,6 +1174,82 @@ void main() {
           .having((s) => s.ratio, 'ratio', const Option.none())
     ],
   );
+
+  blocTest<OpenOrderFormBloc, FormStateModel>(
+    'skips asset lookup when blurring empty get asset',
+    build: () => bloc,
+    seed: () => FormStateModel(
+      giveAssets: NotAsked(),
+      feeOption: FeeOption.Medium(),
+      feeEstimates: NotAsked(),
+      getAsset: const GetAssetInput.dirty('   '),
+      giveAssetValidationStatus: NotAsked(),
+      getAssetValidationStatus: Failure('Asset not found'),
+      errorMessage: null,
+    ),
+    act: (bloc) => bloc.add(GetAssetBlurred()),
+    expect: () => [
+      isA<FormStateModel>().having(
+        (s) => s.getAssetValidationStatus,
+        'getAssetValidationStatus',
+        isA<NotAsked<Asset>>(),
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => assetRepository.getAssetVerbose(any()));
+    },
+  );
+
+  blocTest<OpenOrderFormBloc, FormStateModel>(
+    'skips asset lookup when blurring empty give asset',
+    build: () => bloc,
+    seed: () => FormStateModel(
+      giveAssets: NotAsked(),
+      feeOption: FeeOption.Medium(),
+      feeEstimates: NotAsked(),
+      giveAsset: const GiveAssetInput.dirty(''),
+      giveAssetValidationStatus: Failure('Asset not found'),
+      getAssetValidationStatus: NotAsked(),
+      errorMessage: null,
+    ),
+    act: (bloc) => bloc.add(GiveAssetBlurred()),
+    expect: () => [
+      isA<FormStateModel>().having(
+        (s) => s.giveAssetValidationStatus,
+        'giveAssetValidationStatus',
+        isA<NotAsked<Asset>>(),
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => assetRepository.getAssetVerbose(any()));
+    },
+  );
+
+  blocTest<OpenOrderFormBloc, FormStateModel>(
+    'skips asset lookup when blurring give quantity with empty give asset',
+    build: () => bloc,
+    seed: () => FormStateModel(
+      giveAssets: NotAsked(),
+      feeOption: FeeOption.Medium(),
+      feeEstimates: NotAsked(),
+      giveAsset: const GiveAssetInput.dirty(''),
+      giveQuantity: const GiveQuantityInput.dirty('1.5', isDivisible: true),
+      giveAssetValidationStatus: NotAsked(),
+      getAssetValidationStatus: NotAsked(),
+      errorMessage: null,
+    ),
+    act: (bloc) => bloc.add(GiveQuantityBlurred()),
+    expect: () => [
+      isA<FormStateModel>().having(
+        (s) => s.giveQuantity.value,
+        'giveQuantity',
+        '1.5',
+      ),
+    ],
+    verify: (_) {
+      verifyNever(() => assetRepository.getAssetVerbose(any()));
+    },
+  );
 }
 
 // blocTest<OpenOrderFormBloc, FormStateModel>(
